@@ -33,7 +33,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     ) -> Bool {
 
         let window = UIWindow()
-        window.rootViewController = UINavigationController(rootViewController: ViewController())
+        window.rootViewController = ViewController()
         window.makeKeyAndVisible()
         self.window = window
 
