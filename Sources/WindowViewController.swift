@@ -39,19 +39,17 @@ final class WindowViewController: UIViewController {
     }
 
     func install() {
-        guard let window = window else { return }
-        window.frame = UIScreen.main.bounds
-        window.isHidden = false
+        window?.frame = UIScreen.main.bounds
+        window?.isHidden = false
     }
 
     func uninstall() {
-        guard let window = window else { return }
-        window.isHidden = true
+        window?.isHidden = true
         if #available(iOS 13, *) {
-            window.windowScene = nil
+            window?.windowScene = nil
         }
-        self.window = nil
+        window = nil
     }
 
-    private var window: UIWindow?
+    var window: UIWindow?
 }
