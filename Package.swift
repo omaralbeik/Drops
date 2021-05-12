@@ -27,7 +27,7 @@ import PackageDescription
 let package = Package(
     name: "Drops",
     platforms: [
-        .iOS(.v11)
+        .iOS(.v10)
     ],
     products: [
         .library(name: "Drops", targets: ["Drops"])
