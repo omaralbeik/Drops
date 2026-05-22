@@ -21,14 +21,16 @@
 //  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 //  THE SOFTWARE.
 
-#if os(iOS) || os(visionOS)
-import UIKit
+#if os(iOS) || os(tvOS) || os(visionOS) || os(macOS)
 
 internal protocol AnimatorDelegate: AnyObject {
   func hide(animator: Animator)
   func panStarted(animator: Animator)
   func panEnded(animator: Animator)
 }
+
+#if os(iOS) || os(tvOS) || os(visionOS)
+import UIKit
 
 internal final class Animator {
   struct PanState: Equatable {
@@ -58,11 +60,13 @@ internal final class Animator {
   let closeAbsoluteThreshold: CGFloat = 75.0
   let bounceOffset: CGFloat = 5
 
+  #if os(iOS) || os(visionOS)
   private lazy var panGestureRecognizer: UIPanGestureRecognizer = {
     let recognizer = UIPanGestureRecognizer()
     recognizer.addTarget(self, action: #selector(handlePan))
     return recognizer
   }()
+  #endif
 
   func install(context: AnimationContext) {
     let view = context.view
@@ -102,7 +106,9 @@ internal final class Animator {
       view.transform = CGAffineTransform(translationX: 0, y: animationDistance)
     }
 
+    #if os(iOS) || os(visionOS)
     view.addGestureRecognizer(panGestureRecognizer)
+    #endif
   }
 
   func show(context: AnimationContext, completion: @escaping AnimationCompletion) {
@@ -156,6 +162,7 @@ internal final class Animator {
     )
   }
 
+  #if os(iOS) || os(visionOS)
   @objc
   func handlePan(gestureRecognizer: UIPanGestureRecognizer) {
     switch gestureRecognizer.state {
@@ -231,5 +238,92 @@ internal final class Animator {
 
     return .init()
   }
+  #endif
 }
+
+#elseif os(macOS)
+import AppKit
+
+internal final class Animator {
+  init(position: Drop.Position, delegate: AnimatorDelegate) {
+    self.position = position
+    self.delegate = delegate
+  }
+
+  let position: Drop.Position
+  weak var delegate: AnimatorDelegate?
+
+  var context: AnimationContext?
+
+  let showDuration: TimeInterval = 0.35
+  let hideDuration: TimeInterval = 0.25
+  let bounceOffset: CGFloat = 5
+
+  func install(context: AnimationContext) {
+    let view = context.view
+    let container = context.container
+    self.context = context
+
+    view.translatesAutoresizingMaskIntoConstraints = false
+    container.addSubview(view)
+
+    var constraints = [
+      view.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+      view.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor, constant: 20),
+      view.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -20)
+    ]
+
+    switch position {
+    case .top:
+      constraints.append(view.topAnchor.constraint(equalTo: container.topAnchor, constant: bounceOffset))
+    case .bottom:
+      constraints.append(view.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -bounceOffset))
+    }
+
+    NSLayoutConstraint.activate(constraints)
+    container.layoutSubtreeIfNeeded()
+
+    view.alphaValue = 0
+  }
+
+  func show(context: AnimationContext, completion: @escaping AnimationCompletion) {
+    install(context: context)
+    show(completion: completion)
+  }
+
+  func hide(context: AnimationContext, completion: @escaping AnimationCompletion) {
+    let view = context.view
+
+    NSAnimationContext.runAnimationGroup({ ctx in
+      ctx.duration = hideDuration
+      ctx.allowsImplicitAnimation = true
+      ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+      view.animator().alphaValue = 0
+    }, completionHandler: {
+      completion(true)
+    })
+  }
+
+  func show(completion: @escaping AnimationCompletion) {
+    guard let context = context else {
+      completion(false)
+      return
+    }
+    let view = context.view
+
+    view.alphaValue = 0
+
+    NSAnimationContext.runAnimationGroup({ ctx in
+      ctx.duration = showDuration
+      ctx.allowsImplicitAnimation = true
+      ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      view.animator().alphaValue = 1
+    }, completionHandler: {
+      completion(true)
+    })
+  }
+}
+
+#endif
+
 #endif
